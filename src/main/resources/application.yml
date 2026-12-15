@@ -39,3 +39,8 @@ management:
 
 jwt:
   secret: ${JWT_SECRET}
+
+gateway:
+  admin:
+    login: ${GATEWAY_ADMIN_LOGIN}
+    password: ${GATEWAY_ADMIN_PASSWORD}
