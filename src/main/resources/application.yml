@@ -1,0 +1,46 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  profiles:
+    active: local
+
+  config:
+    import: optional:file:.env[.properties]
+
+  cloud:
+    gateway:
+      routes:
+        - id: auth-service
+          uri: ${services.auth-service.url}
+          predicates:
+            - Path=/api/auth/**
+        - id: user-service
+          uri: ${services.user-service.url}
+          predicates:
+            - Path=/api/v1/users/**, /api/v1/cards/**
+        - id: order-service
+          uri: ${services.order-service.url}
+          predicates:
+            - Path=/api/v1/orders/**
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+
+jwt:
+  secret: ${JWT_SECRET}
+
+gateway:
+  admin:
+    login: ${GATEWAY_ADMIN_LOGIN}
+    password: ${GATEWAY_ADMIN_PASSWORD}
