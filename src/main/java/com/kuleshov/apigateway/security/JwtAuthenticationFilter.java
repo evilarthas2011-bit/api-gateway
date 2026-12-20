@@ -2,8 +2,6 @@ package com.kuleshov.apigateway.security;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -15,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
@@ -67,27 +66,45 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             return unauthorized(exchange, "Authentication required");
         }
 
-        try {
-            Claims claims = tokenValidator.parse(authorization.substring(7));
+        String token = authorization.substring(7);
+        return tokenValidator.parse(token)
+                .onErrorMap(ex -> !(ex instanceof InvalidTokenException),
+                        InvalidTokenException::new)
+                .flatMap(jwt -> authorize(exchange, chain, builder, path, jwt))
+                .onErrorResume(InvalidTokenException.class, ex -> {
+                    log.warn("JWT rejected for {}: {}", path, ex.getCause() != null
+                            ? ex.getCause().getMessage() : ex.getMessage());
+                    return unauthorized(exchange, "Invalid or expired token");
+                });
+    }
 
-            String type = claims.get("type", String.class);
-            if (type != null && !"ACCESS".equals(type)) {
-                return unauthorized(exchange, "Refresh token cannot be used for API access");
-            }
+    private Mono<Void> authorize(ServerWebExchange exchange,
+                                 GatewayFilterChain chain,
+                                 ServerHttpRequest.Builder builder,
+                                 String path,
+                                 Jwt jwt) {
+        String type = jwt.getClaimAsString("type");
+        if (type != null && !"ACCESS".equals(type)) {
+            return unauthorized(exchange, "Refresh token cannot be used for API access");
+        }
 
-            builder.header(USER_ID_HEADER, claims.getSubject());
-            builder.header(USER_ROLE_HEADER, claims.get("role", String.class));
-
-            return chain.filter(exchange.mutate().request(builder.build()).build());
-
-        } catch (JwtException | IllegalArgumentException ex) {
-            log.warn("JWT rejected for {}: {}", path, ex.getMessage());
+        String subject = jwt.getSubject();
+        String role = jwt.getClaimAsString("role");
+        if (subject == null || role == null) {
+            log.warn("JWT rejected for {}: missing sub or role claim", path);
             return unauthorized(exchange, "Invalid or expired token");
         }
+
+        builder.header(USER_ID_HEADER, subject);
+        builder.header(USER_ROLE_HEADER, role);
+
+        return chain.filter(exchange.mutate().request(builder.build()).build());
     }
 
     private boolean isWhitelisted(String path) {
-        return path.startsWith("/actuator") || WHITELIST.contains(path);
+        return path.startsWith("/actuator")
+                || path.startsWith("/.well-known/")
+                || WHITELIST.contains(path);
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange, String message) {
@@ -116,5 +133,11 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
     @Override
     public int getOrder() {
         return -100;
+    }
+
+    private static final class InvalidTokenException extends RuntimeException {
+        private InvalidTokenException(Throwable cause) {
+            super(cause);
+        }
     }
 }

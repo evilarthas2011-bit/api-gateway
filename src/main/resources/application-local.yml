@@ -5,3 +5,5 @@ services:
     url: http://localhost:8081
   order-service:
     url: http://localhost:8083
+  payment-service:
+    url: http://localhost:8084

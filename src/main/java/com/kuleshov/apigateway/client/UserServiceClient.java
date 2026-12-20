@@ -36,9 +36,8 @@ public class UserServiceClient {
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of(
                         "email", request.email(),
-                        "password", request.password(),
-                        "firstName", request.firstName(),
-                        "lastName", request.lastName()))
+                        "name", request.firstName(),
+                        "surname", request.lastName()))
                 .retrieve()
                 .onStatus(HttpStatusCode::isError, this::toError)
                 .bodyToMono(UserProfileResponse.class)
