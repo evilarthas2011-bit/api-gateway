@@ -52,6 +52,7 @@ OAuth2 JOSE (`NimbusReactiveJwtDecoder`), WebClient.
 
 | Variable | Default | Description |
 | --- | --- | --- |
+| `DB_USERNAME` / `DB_PASSWORD` | `postgres` / required | PostgreSQL credentials shared by the databases in `docker-compose.yml` (see `.env.example`) |
 | `JWK_SET_URI` | `http://localhost:8082/.well-known/jwks.json` | Auth Service JWKS endpoint |
 | `JWT_ISSUER` | empty | Optional expected `iss` claim |
 | `AUTH_SERVICE_URL` | `http://auth-service:8082` | docker profile |
@@ -66,7 +67,7 @@ OAuth2 JOSE (`NimbusReactiveJwtDecoder`), WebClient.
 ./mvnw spring-boot:run     # profile local
 ./mvnw test                # JWKS validator, JWT filter and context tests
 
-# full platform from this directory
+# full platform from this directory (copy .env.example to .env and set DB_PASSWORD / ADMIN_PASSWORD)
 docker compose up --build  # starts all databases, Kafka, Redis and all services
 ```
 
@@ -74,3 +75,11 @@ Health: `http://localhost:8080/actuator/health`
 Routes: `http://localhost:8080/actuator/gateway/routes`
 
 For a Kubernetes (Minikube) deployment see `../k8s/README.md`.
+
+## CI and security
+
+GitHub Actions (`.github/workflows/ci.yml`) builds and tests the service and
+builds the Docker image. CodeQL static analysis runs in
+`.github/workflows/codeql.yml`, Trivy scans Docker/Compose configuration in
+`.github/workflows/trivy.yml`, and Dependabot keeps Maven, Docker and GitHub
+Actions dependencies updated (`.github/dependabot.yml`).
