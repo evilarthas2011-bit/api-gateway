@@ -1,0 +1,55 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  profiles:
+    active: local
+
+  config:
+    import: optional:file:.env[.properties]
+
+  cloud:
+    gateway:
+      routes:
+        - id: auth-jwks
+          uri: ${services.auth-service.url}
+          predicates:
+            - Path=/.well-known/**
+        - id: auth-service
+          uri: ${services.auth-service.url}
+          predicates:
+            - Path=/api/auth/**
+        - id: user-service
+          uri: ${services.user-service.url}
+          predicates:
+            - Path=/api/v1/users/**, /api/v1/cards/**
+        - id: order-service
+          uri: ${services.order-service.url}
+          predicates:
+            - Path=/api/v1/orders/**, /api/v1/items/**
+        - id: payment-service
+          uri: ${services.payment-service.url}
+          predicates:
+            - Path=/api/payments/**
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+
+jwt:
+  jwk-set-uri: ${JWK_SET_URI:http://localhost:8082/.well-known/jwks.json}
+  issuer: ${JWT_ISSUER:}
+
+gateway:
+  admin:
+    login: ${GATEWAY_ADMIN_LOGIN}
+    password: ${GATEWAY_ADMIN_PASSWORD}
